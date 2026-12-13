@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Katalog Produk — Validasi, Web Storage &amp; Live Search</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 860px;
+      margin: 24px auto;
+      padding: 0 16px;
+      color: #0f172a;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #1e3a8a;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .topbar-user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+    }
+    .role-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .role-admin {
+      background: #fef08a;
+      color: #854d0e;
+    }
+    .role-user {
+      background: #dbeafe;
+      color: #1e3a8a;
+    }
+    .btn-logout {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .info-banner {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1e3a8a;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      font-size: 14px;
+    }
+    .hidden {
+      display: none !important;
+    }
+    .card {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 18px;
+      background: #f8fafc;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .error-msg {
+      font-size: 12.5px;
+      color: #b91c1c;
+      font-weight: 600;
+      min-height: 16px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      align-items: flex-end;
+    }
+    input, select, button {
+      padding: 8px 12px;
+      border: 1.5px solid #64748b;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    input.input-invalid {
+      border-color: #b91c1c;
+      background: #fef2f2;
+    }
+    button {
+      background: #1e3a8a;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:disabled {
+      background: #475569;
+      cursor: not-allowed;
+    }
+    .btn-secondary {
+      background: #334155;
+    }
+    .btn-del {
+      background: #b91c1c;
+      padding: 5px 10px;
+      font-size: 12.5px;
+    }
+    .btn-retry {
+      background: #b91c1c;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      background: #fff;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 10px;
+      text-align: left;
+    }
+    th {
+      background: #1e3a8a;
+      color: #fff;
+    }
+    .badge {
+      background: #dbeafe;
+      color: #1e3a8a;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .state-box {
+      text-align: center;
+      padding: 26px 16px;
+      border-radius: 6px;
+    }
+    .loading-state {
+      background: #eff6ff;
+      color: #1e3a8a;
+    }
+    .empty-state {
+      background: #f1f5f9;
+      color: #1e293b;
+    }
+    .error-state {
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #7f1d1d;
+    }
+    .spinner {
+      width: 32px;
+      height: 32px;
+      margin: 0 auto 10px auto;
+      border: 4px solid #cbd5e1;
+      border-top-color: #1e3a8a;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header Sesi Pengguna & Tombol Logout -->
+  <header class="topbar">
+    <div class="topbar-user">
+      <strong>Portal Katalog STIKOM</strong>
+      <span>|</span>
+      <span id="user-display">Memuat sesi...</span>
+      <span id="role-badge" class="role-pill">...</span>
+    </div>
+    <button type="button" id="btn-logout" class="btn-logout">Keluar (Logout)</button>
+  </header>
+
+  <!-- Banner khusus Role User -->
+  <div id="user-readonly-banner" class="info-banner hidden">
+    Anda masuk sebagai <strong>User (Read-Only)</strong>. Anda dapat melihat dan mencari katalog produk, sedangkan penambahan dan penghapusan data hanya tersedia untuk <strong>Admin</strong>.
+  </div>
+
+  <!-- Bagian Input Transaksi (Hanya Tampil untuk Admin) -->
+  <section id="admin-section" class="hidden">
+    <h2>1. Input Transaksi Multi-Tabel (Khusus Admin)</h2>
+    <div class="card">
+      <form id="transaction-form" novalidate>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="category_name">Nama Kategori *</label>
+            <input type="text" id="category_name" placeholder="Minimal 3 karakter" required>
+            <div id="cat-error" class="error-msg" role="alert"></div>
+          </div>
+          <div class="form-group">
+            <label for="product_name">Nama Produk *</label>
+            <input type="text" id="product_name" placeholder="Minimal 3 karakter" required>
+            <div id="prod-error" class="error-msg" role="alert"></div>
+          </div>
+          <div class="form-group">
+            <label for="price">Harga Satuan (Rp) *</label>
+            <input type="number" id="price" placeholder="Minimal Rp 100" required>
+            <div id="price-error" class="error-msg" role="alert"></div>
+          </div>
+        </div>
+        <div style="margin-top: 10px; display: flex; gap: 12px; align-items: center;">
+          <button type="submit" id="btn-submit">Simpan Transaksi (POST)</button>
+          <small id="feedback-msg" style="font-weight: 600;"></small>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <h2>Daftar Katalog Produk (Live Search Debounce &amp; Web Storage)</h2>
+  <div class="row">
+    <div class="form-group" style="flex: 1; min-width: 220px;">
+      <label for="search-input">Pencarian Real-Time (Tersimpan Otomatis)</label>
+      <input type="search" id="search-input" placeholder="Ketik nama produk (jeda 400ms)...">
+    </div>
+    <div class="form-group">
+      <label for="per-page-select">Tampil Per Halaman</label>
+      <select id="per-page-select">
+        <option value="5">5 Item</option>
+        <option value="10">10 Item</option>
+        <option value="20">20 Item</option>
+      </select>
+    </div>
+    <button id="btn-reset" type="button" class="btn-secondary">Reset Filter</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Nama Produk</th>
+        <th>Kategori</th>
+        <th>Harga</th>
+        <th id="col-action-header">Aksi</th>
+      </tr>
+    </thead>
+    <tbody id="product-tbody"></tbody>
+  </table>
+
+  <div class="row" style="margin-top: 12px; justify-content: space-between; align-items: center;">
+    <span id="pagination-info">Halaman 1 dari 1 (Total: 0 item)</span>
+    <div>
+      <button id="btn-prev" type="button" disabled>&laquo; Sebelumnya</button>
+      <button id="btn-next" type="button" disabled>Berikutnya &raquo;</button>
+    </div>
+  </div>
+
+  <script type="module" src="assets/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login Portal Katalog — STIKOM PGRI Banyuwangi</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .auth-container {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+    .auth-header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .auth-header h1 {
+      font-size: 20px;
+      margin: 0 0 6px 0;
+      color: #1e3a8a;
+    }
+    .auth-header p {
+      font-size: 13px;
+      color: #475569;
+      margin: 0;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 16px;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 8px;
+    }
+    .tab-btn {
+      padding: 8px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: #334155;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #1e3a8a;
+      color: #ffffff;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+    label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    input, select {
+      padding: 10px 12px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #1e3a8a;
+    }
+    input.input-invalid {
+      border-color: #b91c1c;
+      background: #fef2f2;
+    }
+    .error-msg {
+      font-size: 12px;
+      color: #b91c1c;
+      font-weight: 600;
+      min-height: 15px;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 10px 14px;
+      background: #1e3a8a;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .btn-primary:disabled {
+      background: #64748b;
+      cursor: not-allowed;
+    }
+    .alert-box {
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .alert-error {
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      display: block;
+    }
+    .alert-success {
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      color: #166534;
+      display: block;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-header">
+      <h1>Sistem Katalog Produk</h1>
+      <p>Autentikasi JWT &amp; Kontrol Akses Berbasis Peran (RBAC)</p>
+    </div>
+
+    <div class="tabs">
+      <button type="button" id="tab-login" class="tab-btn active">Masuk (Login)</button>
+      <button type="button" id="tab-register" class="tab-btn">Daftar Akun Baru</button>
+    </div>
+
+    <div id="auth-alert" class="alert-box" role="alert"></div>
+
+    <!-- FORM LOGIN (Email & Password) -->
+    <form id="login-form" novalidate>
+      <div class="form-group">
+        <label for="login-email">Alamat Email *</label>
+        <input type="email" id="login-email" placeholder="contoh: admin@stikom.ac.id" required>
+        <div id="login-email-err" class="error-msg"></div>
+      </div>
+      <div class="form-group">
+        <label for="login-password">Password *</label>
+        <input type="password" id="login-password" placeholder="Masukkan password Anda" required>
+        <div id="login-pass-err" class="error-msg"></div>
+      </div>
+      <button type="submit" id="btn-login" class="btn-primary">Masuk ke Dashboard</button>
+    </form>
+
+    <!-- FORM REGISTER -->
+    <form id="register-form" class="hidden" novalidate>
+      <div class="form-group">
+        <label for="reg-username">Username *</label>
+        <input type="text" id="reg-username" placeholder="4-30 karakter (huruf, angka, _)" required>
+        <div id="reg-user-err" class="error-msg"></div>
+      </div>
+      <div class="form-group">
+        <label for="reg-email">Alamat Email *</label>
+        <input type="email" id="reg-email" placeholder="nama@stikom.ac.id" required>
+        <div id="reg-email-err" class="error-msg"></div>
+      </div>
+      <div class="form-group">
+        <label for="reg-password">Password *</label>
+        <input type="password" id="reg-password" placeholder="Minimal 8 karakter" required>
+        <div id="reg-pass-err" class="error-msg"></div>
+      </div>
+      <div class="form-group">
+        <label for="reg-role">Peran Akun (Role) *</label>
+        <select id="reg-role">
+          <option value="user">User (Hanya Baca / View Katalog)</option>
+          <option value="admin">Admin (Akses Penuh CRUD)</option>
+        </select>
+      </div>
+      <button type="submit" id="btn-register" class="btn-primary">Daftarkan Akun</button>
+    </form>
+  </div>
+
+  <script type="module" src="assets/js/login.js"></script>
+</body>
+</html>
