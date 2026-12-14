@@ -231,7 +231,23 @@ export const createProductTransaction = async (transactionPayload) => {
   return result;
 };
 
-// 3. HTTP DELETE (Hapus Produk Berdasarkan ID - Admin Only)
+// 3. HTTP PUT (Update Produk Berdasarkan ID - Admin Only)
+export const updateProductTransaction = async (productId, transactionPayload) => {
+  const response = await authFetch(`${API_BASE_URL}/advanced/products/${productId}`, {
+    method: 'PUT',
+    body: JSON.stringify(transactionPayload)
+  });
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(result.message || `Gagal memperbarui produk (Status: ${response.status})`);
+  }
+
+  return result;
+};
+
+// 4. HTTP DELETE (Hapus Produk Berdasarkan ID - Admin Only)
 export const deleteProductById = async (productId) => {
   const response = await authFetch(`${API_BASE_URL}/advanced/products/${productId}`, {
     method: 'DELETE'

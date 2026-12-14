@@ -125,10 +125,26 @@
     .btn-secondary {
       background: #334155;
     }
+    .action-buttons {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .btn-edit {
+      background: #d97706;
+      padding: 5px 10px;
+      font-size: 12.5px;
+    }
+    .btn-edit:hover {
+      background: #b45309;
+    }
     .btn-del {
       background: #b91c1c;
       padding: 5px 10px;
       font-size: 12.5px;
+    }
+    .btn-del:hover {
+      background: #991b1b;
     }
     .btn-retry {
       background: #b91c1c;
@@ -205,18 +221,27 @@
 
   <!-- Banner khusus Role User -->
   <div id="user-readonly-banner" class="info-banner hidden">
-    Anda masuk sebagai <strong>User (Read-Only)</strong>. Anda dapat melihat dan mencari katalog produk, sedangkan penambahan dan penghapusan data hanya tersedia untuk <strong>Admin</strong>.
+    Anda masuk sebagai <strong>User (Read-Only)</strong>. Anda dapat melihat dan mencari katalog produk, sedangkan penambahan, pengubahan, dan penghapusan data hanya tersedia untuk <strong>Admin</strong>.
   </div>
 
-  <!-- Bagian Input Transaksi (Hanya Tampil untuk Admin) -->
+  <!-- Bagian Input & Update Transaksi (Hanya Tampil untuk Admin) -->
   <section id="admin-section" class="hidden">
-    <h2>1. Input Transaksi Multi-Tabel (Khusus Admin)</h2>
+    <h2 id="form-section-title">1. Input Transaksi Multi-Tabel (Khusus Admin)</h2>
     <div class="card">
       <form id="transaction-form" novalidate>
+        <input type="hidden" id="edit_product_id" value="">
         <div class="form-grid">
           <div class="form-group">
             <label for="category_name">Nama Kategori *</label>
-            <input type="text" id="category_name" placeholder="Minimal 3 karakter" required>
+            <input
+              type="text"
+              id="category_name"
+              list="category-options"
+              placeholder="Pilih atau ketik kategori baru..."
+              autocomplete="off"
+              required
+            >
+            <datalist id="category-options"></datalist>
             <div id="cat-error" class="error-msg" role="alert"></div>
           </div>
           <div class="form-group">
@@ -232,6 +257,7 @@
         </div>
         <div style="margin-top: 10px; display: flex; gap: 12px; align-items: center;">
           <button type="submit" id="btn-submit">Simpan Transaksi (POST)</button>
+          <button type="button" id="btn-cancel-edit" class="btn-secondary hidden">Batal Edit</button>
           <small id="feedback-msg" style="font-weight: 600;"></small>
         </div>
       </form>

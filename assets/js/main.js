@@ -1,6 +1,7 @@
 import {
   fetchPaginatedProducts,
   createProductTransaction,
+  updateProductTransaction,
   deleteProductById
 } from './api_service.js';
 import {
@@ -29,12 +30,17 @@ const isAdmin = currentUser.role === 'admin';
 let currentPage = 1;
 let perPage = loadPerPagePreference(5);
 let currentSearch = loadSearchPreference();
+let editingProductId = null;
 
 const tbodyEl = document.getElementById('product-tbody');
 const formEl = document.getElementById('transaction-form');
+const formTitleEl = document.getElementById('form-section-title');
+const editIdInputEl = document.getElementById('edit_product_id');
+const categoryDatalistEl = document.getElementById('category-options');
 const searchInputEl = document.getElementById('search-input');
 const perPageSelectEl = document.getElementById('per-page-select');
 const btnSubmitEl = document.getElementById('btn-submit');
+const btnCancelEditEl = document.getElementById('btn-cancel-edit');
 const feedbackEl = document.getElementById('feedback-msg');
 const pageInfoEl = document.getElementById('pagination-info');
 const btnPrev = document.getElementById('btn-prev');
@@ -47,6 +53,42 @@ const formFields = {
   catErr: document.getElementById('cat-error'),
   prodErr: document.getElementById('prod-error'),
   priceErr: document.getElementById('price-error')
+};
+
+// Kembalikan form ke mode Tambah (POST)
+const resetFormToCreateMode = () => {
+  editingProductId = null;
+  if (editIdInputEl) editIdInputEl.value = '';
+  formEl.reset();
+  if (formTitleEl) formTitleEl.textContent = '1. Input Transaksi Multi-Tabel (Khusus Admin)';
+  btnSubmitEl.textContent = 'Simpan Transaksi (POST)';
+  if (btnCancelEditEl) btnCancelEditEl.classList.add('hidden');
+};
+
+// Mengisi pilihan <datalist> kategori secara otomatis dari kategori yang sudah terdaftar
+const populateCategoryOptions = async () => {
+  if (!isAdmin || !categoryDatalistEl) return;
+  try {
+    const envelope = await fetchPaginatedProducts(1, 100, '');
+    const allItems = envelope.data || [];
+
+    const uniqueCategories = [
+      ...new Set(
+        allItems
+          .map((item) => (item.category || '').trim())
+          .filter((cat) => cat.length > 0 && cat !== 'Tanpa Kategori')
+      )
+    ].sort((a, b) => a.localeCompare(b));
+
+    categoryDatalistEl.innerHTML = '';
+    uniqueCategories.forEach((cat) => {
+      const option = document.createElement('option');
+      option.value = cat;
+      categoryDatalistEl.appendChild(option);
+    });
+  } catch (err) {
+    console.warn('Gagal memuat saran kategori:', err.message);
+  }
 };
 
 // Terapkan tampilan sesuai role ('admin' vs 'user')
@@ -103,7 +145,19 @@ const loadCatalogAsync = async () => {
     items.forEach((item) => {
       const tr = document.createElement('tr');
       const actionCell = isAdmin
-        ? `<td><button type="button" class="btn-del" data-id="${item.id}">Hapus</button></td>`
+        ? `<td>
+            <div class="action-buttons">
+              <button
+                type="button"
+                class="btn-edit"
+                data-id="${item.id}"
+                data-name="${item.name}"
+                data-category="${item.category || ''}"
+                data-price="${item.price}"
+              >Update</button>
+              <button type="button" class="btn-del" data-id="${item.id}">Hapus</button>
+            </div>
+          </td>`
         : '';
       tr.innerHTML = `
         <td>#${item.id}</td>
@@ -128,8 +182,9 @@ if (formEl) {
 
     if (!validateTransactionForm(formFields)) return;
 
+    const isEditMode = editingProductId !== null;
     btnSubmitEl.disabled = true;
-    btnSubmitEl.textContent = 'Menyimpan...';
+    btnSubmitEl.textContent = isEditMode ? 'Memperbarui...' : 'Menyimpan...';
 
     const payload = {
       category_name: formFields.catInput.value.trim(),
@@ -138,19 +193,36 @@ if (formEl) {
     };
 
     try {
-      const res = await createProductTransaction(payload);
-      feedbackEl.style.color = '#15803d';
-      feedbackEl.textContent = `✔ ${res.message} (ID #${res.data.id})`;
-      formEl.reset();
-      currentPage = 1;
+      if (isEditMode) {
+        const res = await updateProductTransaction(editingProductId, payload);
+        feedbackEl.style.color = '#15803d';
+        feedbackEl.textContent = `✔ ${res.message || 'Produk berhasil diperbarui'} (ID #${editingProductId})`;
+        resetFormToCreateMode();
+      } else {
+        const res = await createProductTransaction(payload);
+        feedbackEl.style.color = '#15803d';
+        feedbackEl.textContent = `✔ ${res.message} (ID #${res.data.id})`;
+        formEl.reset();
+        currentPage = 1;
+      }
       await loadCatalogAsync();
+      await populateCategoryOptions();
     } catch (err) {
       feedbackEl.style.color = '#b91c1c';
       feedbackEl.textContent = `✖ Gagal: ${err.message}`;
     } finally {
       btnSubmitEl.disabled = false;
-      btnSubmitEl.textContent = 'Simpan Transaksi (POST)';
+      btnSubmitEl.textContent = editingProductId !== null
+        ? 'Update Transaksi (PUT)'
+        : 'Simpan Transaksi (POST)';
     }
+  });
+}
+
+if (btnCancelEditEl) {
+  btnCancelEditEl.addEventListener('click', () => {
+    feedbackEl.textContent = '';
+    resetFormToCreateMode();
   });
 }
 
@@ -181,14 +253,42 @@ const resetSearchFilter = () => {
 };
 
 tbodyEl.addEventListener('click', async (event) => {
-  if (!isAdmin || !event.target.classList.contains('btn-del')) return;
-  const id = event.target.getAttribute('data-id');
-  if (!confirm(`Hapus produk ID #${id}?`)) return;
-  try {
-    await deleteProductById(id);
-    await loadCatalogAsync();
-  } catch (err) {
-    alert(`Gagal menghapus: ${err.message}`);
+  if (!isAdmin) return;
+
+  // 1. Klik tombol Update
+  if (event.target.classList.contains('btn-edit')) {
+    const btn = event.target;
+    editingProductId = btn.getAttribute('data-id');
+    if (editIdInputEl) editIdInputEl.value = editingProductId;
+
+    formFields.catInput.value = btn.getAttribute('data-category') || '';
+    formFields.prodInput.value = btn.getAttribute('data-name') || '';
+    formFields.priceInput.value = btn.getAttribute('data-price') || '';
+
+    if (formTitleEl) formTitleEl.textContent = `1. Edit Produk ID #${editingProductId} (Khusus Admin)`;
+    btnSubmitEl.textContent = 'Update Transaksi (PUT)';
+    if (btnCancelEditEl) btnCancelEditEl.classList.remove('hidden');
+    feedbackEl.textContent = '';
+
+    formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    formFields.prodInput.focus();
+    return;
+  }
+
+  // 2. Klik tombol Hapus
+  if (event.target.classList.contains('btn-del')) {
+    const id = event.target.getAttribute('data-id');
+    if (!confirm(`Hapus produk ID #${id}?`)) return;
+    try {
+      await deleteProductById(id);
+      if (editingProductId === id) {
+        resetFormToCreateMode();
+      }
+      await loadCatalogAsync();
+      await populateCategoryOptions();
+    } catch (err) {
+      alert(`Gagal menghapus: ${err.message}`);
+    }
   }
 });
 
@@ -204,9 +304,10 @@ btnNext.addEventListener('click', () => {
   loadCatalogAsync();
 });
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   applyRoleUI();
   searchInputEl.value = currentSearch;
   perPageSelectEl.value = String(perPage);
-  loadCatalogAsync();
+  await loadCatalogAsync();
+  await populateCategoryOptions();
 });
